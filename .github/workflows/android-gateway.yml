@@ -82,6 +82,10 @@ jobs:
         working-directory: app
         run: npm install
 
+      - name: Type-check Expo app
+        working-directory: app
+        run: npm run typecheck
+
       - name: Generate Android project
         working-directory: app
         run: npx expo prebuild --platform android --no-install --clean
