@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
+import com.linko.gateway.GatewayRuntimeStatus
 import com.linko.gateway.GatewayServiceController
 import expo.modules.interfaces.permissions.PermissionsStatus
 import expo.modules.kotlin.Promise
@@ -38,6 +39,23 @@ class LinkoGatewayModule : Module() {
           PermissionsStatus.GRANTED
         promise.resolve(granted)
       }, Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    Function("hasNotificationPermission") {
+      val context = appContext.reactContext
+        ?: throw IllegalStateException("Linko app context is unavailable")
+
+      Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+        context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
+        PackageManager.PERMISSION_GRANTED
+    }
+
+    Function("getGatewayStatus") {
+      val snapshot = GatewayRuntimeStatus.snapshot()
+      mapOf(
+        "state" to snapshot.state,
+        "message" to snapshot.message
+      )
     }
 
     Function("isBatteryOptimizationExempt") {
