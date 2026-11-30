@@ -49,7 +49,16 @@ class GatewayService : Service() {
         destroyed.set(true)
 
         gatewayExecutor.execute {
-            closeActiveGateway()
+            val stopError = closeActiveGateway()
+            if (stopError != null) {
+                GatewayRuntimeStatus.markFailed(
+                    "Gateway cleanup failed: ${stopError.message}"
+                )
+            } else if (
+                GatewayRuntimeStatus.snapshot().state != GatewayRuntimeStatus.STATE_FAILED
+            ) {
+                GatewayRuntimeStatus.markIdle("Gateway service stopped.")
+            }
         }
         gatewayExecutor.shutdown()
 
@@ -57,7 +66,12 @@ class GatewayService : Service() {
     }
 
     private fun startSharing(startId: Int) {
+        GatewayRuntimeStatus.markStarting()
+
         if (!GatewayNotificationPermission.isGranted(this)) {
+            GatewayRuntimeStatus.markFailed(
+                "Notification permission is required before Phone A can run."
+            )
             stopSelfResult(startId)
             return
         }
@@ -79,13 +93,24 @@ class GatewayService : Service() {
             } else {
                 startForeground(GatewayNotification.NOTIFICATION_ID, notification)
             }
-        } catch (_: SecurityException) {
+        } catch (error: SecurityException) {
+            GatewayRuntimeStatus.markFailed(
+                error.message ?: "Android denied permission to start the gateway service."
+            )
             stopSelfResult(startId)
             return
         }
 
         gatewayExecutor.execute {
-            if (activeGateway != null || destroyed.get()) return@execute
+            if (destroyed.get()) {
+                GatewayRuntimeStatus.markIdle("Gateway start was cancelled.")
+                return@execute
+            }
+
+            if (activeGateway != null) {
+                GatewayRuntimeStatus.markRunning()
+                return@execute
+            }
 
             var candidate: GatewayEngine? = null
             try {
@@ -94,10 +119,13 @@ class GatewayService : Service() {
 
                 if (destroyed.get()) {
                     candidate.stop()
+                    GatewayRuntimeStatus.markIdle("Gateway start was cancelled.")
                     return@execute
                 }
 
                 activeGateway = candidate
+                GatewayRuntimeStatus.markRunning()
+
                 mainHandler.post {
                     if (!destroyed.get()) {
                         val notificationManager =
@@ -113,9 +141,10 @@ class GatewayService : Service() {
                         }
                     }
                 }
-            } catch (_: Exception) {
+            } catch (error: Exception) {
                 runCatching { candidate?.stop() }
                 activeGateway = null
+                GatewayRuntimeStatus.markFailed(error.message)
 
                 mainHandler.post {
                     if (!destroyed.get()) {
@@ -128,8 +157,17 @@ class GatewayService : Service() {
     }
 
     private fun stopSharing(startId: Int) {
+        GatewayRuntimeStatus.markStopping()
+
         gatewayExecutor.execute {
-            closeActiveGateway()
+            val stopError = closeActiveGateway()
+            if (stopError == null) {
+                GatewayRuntimeStatus.markIdle()
+            } else {
+                GatewayRuntimeStatus.markFailed(
+                    "Could not stop the Phone A gateway: ${stopError.message}"
+                )
+            }
 
             mainHandler.post {
                 if (!destroyed.get()) {
@@ -140,10 +178,15 @@ class GatewayService : Service() {
         }
     }
 
-    private fun closeActiveGateway() {
-        val gateway = activeGateway ?: return
+    private fun closeActiveGateway(): Exception? {
+        val gateway = activeGateway ?: return null
         activeGateway = null
-        runCatching { gateway.stop() }
+        return try {
+            gateway.stop()
+            null
+        } catch (error: Exception) {
+            error
+        }
     }
 
     companion object {
