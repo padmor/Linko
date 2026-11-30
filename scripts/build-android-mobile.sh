@@ -30,15 +30,31 @@ if ! command -v go >/dev/null 2>&1; then
   exit 1
 fi
 
+run_with_retries() {
+  local max_attempts=3
+  local attempt=1
+
+  until "$@"; do
+    if [[ "$attempt" -ge "$max_attempts" ]]; then
+      echo "Command failed after $max_attempts attempts: $*" >&2
+      return 1
+    fi
+
+    local delay=$((attempt * 5))
+    echo "Command failed (attempt $attempt/$max_attempts); retrying in ${delay}s." >&2
+    sleep "$delay"
+    attempt=$((attempt + 1))
+  done
+}
 GOBIN="$(go env GOPATH)/bin"
 mkdir -p "$GOBIN"
-go install "golang.org/x/mobile/cmd/gobind@$GOBIND_VERSION"
+run_with_retries go install "golang.org/x/mobile/cmd/gobind@$GOBIND_VERSION"
 export PATH="$GOBIN:$PATH"
 
 mkdir -p "$ARTIFACT_DIR"
 (
   cd "$ROOT_DIR/core/mobile"
-  go tool gomobile bind \
+  run_with_retries go tool gomobile bind \
     -androidapi=26 \
     -target=android/arm64 \
     -javapkg=com.linko \
