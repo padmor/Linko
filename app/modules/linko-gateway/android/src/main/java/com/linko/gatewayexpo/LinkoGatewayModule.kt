@@ -8,6 +8,8 @@ import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import com.linko.gateway.GatewayRuntimeStatus
+import com.linko.gateway.PendingPhoneAKeyStore
+import com.linko.mobile.Mobile
 import com.linko.gateway.GatewayServiceController
 import expo.modules.interfaces.permissions.PermissionsStatus
 import expo.modules.kotlin.Promise
@@ -48,6 +50,22 @@ class LinkoGatewayModule : Module() {
       Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
         context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
         PackageManager.PERMISSION_GRANTED
+    }
+
+    Function("preparePhoneAKey") {
+      val context = appContext.reactContext
+        ?: throw IllegalStateException("Linko app context is unavailable")
+      val keyStore = PendingPhoneAKeyStore(context.applicationContext)
+      keyStore.readPublicKeyHex() ?: run {
+        val keyPair = Mobile.generatePhoneAKeyPair()
+        try {
+          keyStore.saveKeyPair(keyPair)
+          keyStore.readPublicKeyHex()
+            ?: throw IllegalStateException("Phone A public key was not saved")
+        } finally {
+          keyPair.fill(0)
+        }
+      }
     }
 
     Function("getGatewayStatus") {
