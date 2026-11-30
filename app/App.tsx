@@ -15,6 +15,7 @@ import {
   hasNotificationPermission,
   isBatteryOptimizationExempt,
   openBatteryOptimizationSettings,
+  preparePhoneAKey,
   startSharing,
   stopSharing,
   type GatewayRuntimeState,
@@ -95,6 +96,7 @@ export default function App() {
   const [batteryExempt, setBatteryExempt] = useState<boolean | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [phoneAPublicKey, setPhoneAPublicKey] = useState<string | null>(null);
 
   const refreshStatus = useCallback(async () => {
     try {
@@ -130,6 +132,18 @@ export default function App() {
       appStateSubscription.remove();
     };
   }, [refreshStatus]);
+
+  const handlePrepareKey = () => {
+    setActionBusy(true);
+    setActionError(null);
+    try {
+      setPhoneAPublicKey(preparePhoneAKey());
+    } catch (error) {
+      setActionError(errorMessage(error));
+    } finally {
+      setActionBusy(false);
+    }
+  };
 
   const handleStart = async () => {
     setActionBusy(true);
@@ -279,6 +293,39 @@ export default function App() {
           >
             <Text style={styles.settingsButtonText}>Open battery settings</Text>
           </Pressable>
+        </View>
+
+        <View style={styles.keyCard}>
+          <Text style={styles.sectionTitle}>Phone A identity</Text>
+          <Text style={styles.keyDescription}>
+            Create a WireGuard key pair on this phone. The private key is encrypted
+            with Android Keystore and never displayed or sent out.
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ disabled: actionBusy }}
+            disabled={actionBusy}
+            onPress={handlePrepareKey}
+            style={({ pressed }) => [
+              styles.keyButton,
+              actionBusy && styles.buttonDisabled,
+              pressed && !actionBusy && styles.buttonPressed
+            ]}
+          >
+            <Text style={styles.keyButtonText}>
+              {phoneAPublicKey ? "Refresh public key" : "Prepare Phone A key"}
+            </Text>
+          </Pressable>
+          {phoneAPublicKey ? (
+            <View style={styles.publicKeyBox}>
+              <Text style={styles.publicKeyLabel}>PUBLIC KEY · SAFE TO SHARE WITH LINKO</Text>
+              <Text selectable style={styles.publicKeyValue}>{phoneAPublicKey}</Text>
+            </View>
+          ) : null}
+          <Text style={styles.keyFootnote}>
+            This creates the device identity only. A verified control-plane approval
+            is still required before a gateway session can be installed.
+          </Text>
         </View>
 
         <View style={styles.actions}>
@@ -519,6 +566,58 @@ const styles = StyleSheet.create({
     color: "#2457C5",
     fontSize: 12,
     fontWeight: "700"
+  },
+  keyCard: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: "#E2E7EE",
+    padding: 16,
+    marginTop: 20
+  },
+  keyDescription: {
+    color: "#637086",
+    fontSize: 12,
+    lineHeight: 18,
+    marginTop: 7
+  },
+  keyButton: {
+    minHeight: 44,
+    borderRadius: 9,
+    backgroundColor: "#EAF0FA",
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 13
+  },
+  keyButtonText: {
+    color: "#2457C5",
+    fontSize: 13,
+    fontWeight: "700"
+  },
+  publicKeyBox: {
+    backgroundColor: "#F4F6F8",
+    borderRadius: 8,
+    padding: 11,
+    marginTop: 12
+  },
+  publicKeyLabel: {
+    color: "#778397",
+    fontSize: 9,
+    fontWeight: "800",
+    letterSpacing: 0.6,
+    marginBottom: 6
+  },
+  publicKeyValue: {
+    color: "#34445B",
+    fontSize: 11,
+    lineHeight: 17,
+    fontFamily: Platform.OS === "android" ? "monospace" : "Menlo"
+  },
+  keyFootnote: {
+    color: "#758196",
+    fontSize: 11,
+    lineHeight: 16,
+    marginTop: 10
   },
   actions: {
     gap: 10,
