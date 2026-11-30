@@ -29,10 +29,10 @@ class PendingPhoneAKeyStore(context: Context) {
     @Synchronized
     fun saveKeyPair(pair: ByteArray) {
         require(pair.size == KEY_PAIR_SIZE) { "Phone A key pair has an invalid size" }
-        require(pair.sliceArray(0 until KEY_SIZE).any { it.toInt() != 0 }) {
+        require(!allZero(pair, 0, KEY_SIZE)) {
             "Phone A private key must not be empty"
         }
-        require(pair.sliceArray(KEY_SIZE until KEY_PAIR_SIZE).any { it.toInt() != 0 }) {
+        require(!allZero(pair, KEY_SIZE, KEY_PAIR_SIZE)) {
             "Phone A public key must not be empty"
         }
 
@@ -56,12 +56,21 @@ class PendingPhoneAKeyStore(context: Context) {
     fun readPublicKeyHex(): String? {
         val encrypted = try {
             file.openRead().use { input ->
-                val bytes = input.readBytes()
-                if (bytes.size > MAX_ENVELOPE_SIZE) {
-                    bytes.fill(0)
-                    throw GatewayCredentialException("Pending Phone A key record is too large")
+                val buffer = ByteArray(MAX_ENVELOPE_SIZE + 1)
+                var total = 0
+                try {
+                    while (total < buffer.size) {
+                        val count = input.read(buffer, total, buffer.size - total)
+                        if (count < 0) break
+                        if (count > 0) total += count
+                    }
+                    if (total > MAX_ENVELOPE_SIZE) {
+                        throw GatewayCredentialException("Pending Phone A key record is too large")
+                    }
+                    buffer.copyOf(total)
+                } finally {
+                    buffer.fill(0)
                 }
-                bytes
             }
         } catch (_: java.io.FileNotFoundException) {
             return null
@@ -90,6 +99,13 @@ class PendingPhoneAKeyStore(context: Context) {
     @Synchronized
     fun delete() {
         file.delete()
+    }
+
+    private fun allZero(value: ByteArray, start: Int, end: Int): Boolean {
+        for (index in start until end) {
+            if (value[index].toInt() != 0) return false
+        }
+        return true
     }
 
     private fun ByteArray.toHex(): String =
