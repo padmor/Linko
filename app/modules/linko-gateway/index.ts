@@ -1,11 +1,25 @@
 import { requireNativeModule } from "expo";
 
+export type GatewayRuntimeState =
+  | "IDLE"
+  | "STARTING"
+  | "RUNNING"
+  | "STOPPING"
+  | "FAILED";
+
+export interface GatewayRuntimeStatus {
+  state: GatewayRuntimeState;
+  message: string;
+}
+
 type GatewayStartResult =
   | "REQUESTED"
   | "NOTIFICATION_PERMISSION_REQUIRED";
 
 interface LinkoGatewayNativeModule {
   requestNotificationPermission(): Promise<boolean>;
+  hasNotificationPermission(): boolean;
+  getGatewayStatus(): GatewayRuntimeStatus;
   isBatteryOptimizationExempt(): boolean;
   openBatteryOptimizationSettings(): void;
   startSharing(): GatewayStartResult;
@@ -24,6 +38,14 @@ export async function startSharing(): Promise<GatewayStartResult | "PERMISSION_D
   }
 
   return nativeGateway.startSharing();
+}
+
+export function getGatewayStatus(): GatewayRuntimeStatus {
+  return nativeGateway.getGatewayStatus();
+}
+
+export function hasNotificationPermission(): boolean {
+  return nativeGateway.hasNotificationPermission();
 }
 
 export function isBatteryOptimizationExempt(): boolean {
