@@ -313,7 +313,7 @@ export default function App() {
             ]}
           >
             <Text style={styles.keyButtonText}>
-              {phoneAPublicKey ? "Refresh public key" : "Prepare Phone A key"}
+              "Prepare Phone A key"
             </Text>
           </Pressable>
           {phoneAPublicKey ? (
