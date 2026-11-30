@@ -6,12 +6,12 @@ package com.linko.gateway
  * The snapshot contains only state and a safe diagnostic message. It never
  * includes session credentials, keys, relay tokens, or packet contents.
  */
-internal data class GatewayRuntimeSnapshot(
+data class GatewayRuntimeSnapshot(
     val state: String,
     val message: String
 )
 
-internal object GatewayRuntimeStatus {
+object GatewayRuntimeStatus {
     @Volatile
     private var current = GatewayRuntimeSnapshot(
         state = STATE_IDLE,
