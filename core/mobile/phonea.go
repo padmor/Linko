@@ -1,5 +1,5 @@
 // Package mobile exposes a small gomobile-compatible API for Android.
-//
+
 // Keep this package at the platform boundary. Android-specific lifecycle,
 // permissions and key storage belong in Kotlin, while tunnel and forwarding
 // behavior remain in the shared Go core.
@@ -24,6 +24,23 @@ const (
 type PhoneAGateway struct {
 	endpoint  *phonea.PhoneA
 	closeOnce sync.Once
+}
+
+// GeneratePhoneAKeyPair creates a WireGuard key pair on-device.
+// The returned 64-byte value is private key || public key. Callers must
+// immediately split it and clear the returned buffer after secure storage.
+func GeneratePhoneAKeyPair() ([]byte, error) {
+	privateKey, publicKey, err := tunnel.NewKeyPair()
+	if err != nil {
+		return nil, fmt.Errorf("mobile: generate Phone A key pair: %w", err)
+	}
+	defer clear(privateKey[:])
+	defer clear(publicKey[:])
+
+	pair := make([]byte, wireGuardKeySize*2)
+	copy(pair[:wireGuardKeySize], privateKey[:])
+	copy(pair[wireGuardKeySize:], publicKey[:])
+	return pair, nil
 }
 
 // NewPhoneAGateway starts Phone A using raw WireGuard key bytes and its
