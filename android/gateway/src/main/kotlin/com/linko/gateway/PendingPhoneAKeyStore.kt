@@ -160,9 +160,6 @@ class PendingPhoneAKeyStore(context: Context) {
     @Synchronized
     fun delete() {
         file.delete()
-    }    @Synchronized
-    fun delete() {
-        file.delete()
     }
 
     private fun allZero(value: ByteArray, start: Int, end: Int): Boolean {
