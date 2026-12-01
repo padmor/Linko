@@ -7,8 +7,14 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
+import android.util.Base64
+import com.linko.gateway.BuildConfig
+import com.linko.gateway.GatewayCredentialStore
 import com.linko.gateway.GatewayRuntimeStatus
 import com.linko.gateway.PendingPhoneAKeyStore
+import com.linko.gateway.PhoneASessionGrantEnvelope
+import com.linko.gateway.PhoneASessionGrantInstaller
+import com.linko.gateway.PhoneASessionGrantVerifier
 import com.linko.mobile.Mobile
 import com.linko.gateway.GatewayServiceController
 import expo.modules.interfaces.permissions.PermissionsStatus
@@ -65,6 +71,49 @@ class LinkoGatewayModule : Module() {
         } finally {
           keyPair.fill(0)
         }
+      }
+    }
+
+    /**
+     * Imports a signed development grant. The trusted signing public key is
+     * read only from the native build configuration; JavaScript cannot supply
+     * or replace the trust anchor.
+     */
+    AsyncFunction("installPhoneASessionGrant") { encodedGrant: String ->
+      val context = appContext.reactContext
+        ?: throw IllegalStateException("Linko app context is unavailable")
+      val configuredKey = BuildConfig.LINKO_SESSION_GRANT_SIGNING_PUBLIC_KEY
+      if (configuredKey.isBlank()) {
+        throw IllegalStateException(
+          "No development grant signing key is configured in this Android build"
+        )
+      }
+
+      val trustedKey = try {
+        Base64.decode(configuredKey, Base64.DEFAULT)
+      } catch (error: IllegalArgumentException) {
+        throw IllegalStateException("Configured development signing key is invalid", error)
+      }
+      if (trustedKey.size != PhoneASessionGrantVerifier.ED25519_PUBLIC_KEY_BYTES) {
+        trustedKey.fill(0)
+        throw IllegalStateException("Configured development signing key must be 32 bytes")
+      }
+
+      val envelope = PhoneASessionGrantEnvelope.decodeBase64(encodedGrant)
+      try {
+        val verifier = PhoneASessionGrantVerifier(
+          trustedSigningPublicKey = trustedKey,
+          signatureVerifier = GoSessionGrantSignatureVerifier()
+        )
+        val installer = PhoneASessionGrantInstaller(
+          pendingKeyStore = PendingPhoneAKeyStore(context.applicationContext),
+          credentialStore = GatewayCredentialStore(context.applicationContext),
+          verifier = verifier
+        )
+        installer.install(envelope, System.currentTimeMillis() / 1000L)
+      } finally {
+        envelope.fill(0)
+        trustedKey.fill(0)
       }
     }
 
