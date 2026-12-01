@@ -11,6 +11,22 @@ android {
         minSdk = 26
     }
 
+    // The development trust anchor is supplied through the developer's
+    // ~/.gradle/gradle.properties, never committed to the repository.
+    val signingPublicKey = providers.gradleProperty("linkoSessionGrantSigningPublicKey")
+        .orElse("")
+        .get()
+        .replace("\\", "\\\\")
+        .replace("\"", "\\\"")
+
+    buildFeatures {
+        buildConfig = true
+    }
+
+    defaultConfig {
+        buildConfigField("String", "LINKO_SESSION_GRANT_SIGNING_PUBLIC_KEY", "\"$signingPublicKey\"")
+    }
+
     testOptions {
         unitTests.isIncludeAndroidResources = false
     }
