@@ -99,7 +99,7 @@ export default function App() {
   const [actionBusy, setActionBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [phoneAPublicKey, setPhoneAPublicKey] = useState<string | null>(null);
-  const [sessionGrant, setSessionGrant] = useState(\"\");
+  const [sessionGrant, setSessionGrant] = useState("");
   const [grantMessage, setGrantMessage] = useState<string | null>(null);
 
   const refreshStatus = useCallback(async () => {
