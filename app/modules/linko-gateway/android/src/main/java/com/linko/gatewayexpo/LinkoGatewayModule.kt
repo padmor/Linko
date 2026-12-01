@@ -9,7 +9,7 @@ import android.os.PowerManager
 import android.provider.Settings
 import com.linko.gateway.GatewayRuntimeStatus
 import com.linko.gateway.PendingPhoneAKeyStore
-import com.linko.Mobile
+import com.linko.mobile.Mobile
 import com.linko.gateway.GatewayServiceController
 import expo.modules.interfaces.permissions.PermissionsStatus
 import expo.modules.kotlin.Promise
