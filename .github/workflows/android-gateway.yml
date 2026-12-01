@@ -123,26 +123,35 @@ jobs:
       - name: Verify Go mobile runtime is packaged
         shell: bash
         run: |
+          set -euo pipefail
+          aar="android/mobile-repo/com/linko/mobile/mobile/0.1.1/mobile-0.1.1.aar"
           apk="app/android/app/build/outputs/apk/release/app-release.apk"
-          found=false
+
+          for abi in armeabi-v7a arm64-v8a; do
+            if ! unzip -Z1 "$aar" | grep -Fqx "jni/$abi/libgojni.so"; then
+              echo "Go Android AAR is missing libgojni.so for $abi."
+              exit 1
+            fi
+            if ! unzip -Z1 "$apk" | grep -Fqx "lib/$abi/libgojni.so"; then
+              echo "Final APK is missing libgojni.so for $abi."
+              exit 1
+            fi
+          done
+
+          dex_found=false
           while IFS= read -r dex; do
             if unzip -p "$apk" "$dex" | strings | grep -Fq 'Lcom/linko/mobile/Mobile;'; then
-              found=true
+              dex_found=true
               break
             fi
-          done < <(unzip -Z1 "$apk" | grep -E '^classes[0-9]*\\.dex
-        uses: actions/upload-artifact@v4
-        with:
-          name: linko-android-release-apk
-          path: app/android/app/build/outputs/apk/release/app-release.apk
-          if-no-files-found: error
-          retention-days: 7
-)
-          if [[ "$found" != true ]]; then
+          done < <(unzip -Z1 "$apk" | grep -E '^classes[0-9]*\\.dex$')
+
+          if [[ "$dex_found" != true ]]; then
             echo "Go mobile class com.linko.mobile.Mobile is missing from the APK."
             exit 1
           fi
-          echo "Verified com.linko.mobile.Mobile is present in the APK."
+
+          echo "Verified Go mobile class and ARM native libraries in the APK."
 
       - name: Upload standalone release APK
         uses: actions/upload-artifact@v4
