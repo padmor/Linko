@@ -12,4 +12,5 @@ android {
 
 dependencies {
   implementation project(':gateway')
+  implementation "com.linko.mobile:mobile:0.1.1"
 }
