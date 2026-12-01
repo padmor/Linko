@@ -144,7 +144,7 @@ jobs:
               dex_found=true
               break
             fi
-          done < <(unzip -Z1 "$apk" | grep -E '^classes[0-9]*\\.dex$')
+          done < <(unzip -Z1 "$apk" | grep -E '^classes[0-9]*\.dex$')
 
           if [[ "$dex_found" != true ]]; then
             echo "Go mobile class com.linko.mobile.Mobile is missing from the APK."
