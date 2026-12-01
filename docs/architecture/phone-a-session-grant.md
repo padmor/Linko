@@ -1,6 +1,6 @@
 # Phone A Session Grant — v1
 
-Status: approved design; implementation pending the Phase 5 control-plane signing-key decision.
+Status: approved design; grant parser, strict validation, Ed25519 verification bridge, and verified-session installer implemented. Production activation remains gated on the Phase 5 control-plane signing-key decision.
 
 ## Purpose
 
@@ -35,7 +35,7 @@ Payload fields, in this exact order:
 | phone_a_public_key | 32 bytes | Must equal this device's pending public key |
 | peer_public_key | 32 bytes | Not all zero; must not equal Phone A's public key |
 | relay_session_id | 16 bytes | Not all zero |
-| relay_host | uint16 byte length + UTF-8 | 1–253 bytes; valid DNS name or IP literal; no URL scheme or path |
+| relay_host | uint16 byte length + UTF-8 | 1–253 bytes; valid DNS name or IPv4 literal; no URL scheme, path, or IPv6 literal |
 | relay_udp_port | uint16 | 1–65535 |
 | phone_a_tunnel_ipv4 | 4 bytes | Valid unicast IPv4 |
 | peer_tunnel_ipv4 | 4 bytes | Valid unicast IPv4; different from Phone A address |
@@ -68,7 +68,7 @@ Any failed check rejects the grant and leaves the existing credential store unch
 - Replacing a session requires an explicit new approval. Save the new verified record atomically before removing the old record.
 - Revocation is delivered by the control plane in a later reliability/control-plane step; local expiry is always enforced even while offline.
 
-## Dependency and rollout gate
+## Implementation status\n\n- Go mobile exposes `VerifyPhoneASessionGrant`, using the Go standard-library Ed25519 verifier over the domain separator plus the exact payload bytes. This avoids relying on an Ed25519 JCA provider on Android 10.\n- Android validates the envelope size, signature, strict binary fields, Phone A identity binding, relay host/port, unicast tunnel addresses, MTU, and grant timestamps before creating credentials.\n- `PendingPhoneAKeyStore.withKeyPair` provides a synchronous callback and wipes decrypted key buffers after use. `PhoneASessionGrantInstaller` promotes only verified credentials into the existing encrypted `GatewayCredentialStore`.\n- Go tests cover valid signatures, modified payloads, and malformed key/signature sizes. Kotlin tests cover grant acceptance, invalid signatures, wrong device identity, expiry, future timestamps, excessive lifetime, unsupported versions, trailing bytes, invalid relay host, and MTU bounds.\n- The installer is not wired to a production endpoint and no signing public key is pinned yet. Replay-ID persistence must be included in the encrypted credential record before production pairing is enabled.\n\n## Dependency and rollout gate
 
 The app currently has no production control-plane signing public key to pin. The public key must be created as part of Phase 5, while its private counterpart is stored as a server secret. Until that trust anchor exists, production grant verification must remain disabled and Phone A must continue displaying the expected “No approved Phone A session credentials are stored” state.
 
