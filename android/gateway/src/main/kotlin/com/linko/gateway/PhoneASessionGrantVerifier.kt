@@ -55,24 +55,36 @@ class PhoneASessionGrantVerifier(
         val signature = envelope.copyOfRange(payloadSize, envelope.size)
 
         try {
-            if (!signatureVerifier.verify(payload, signature, trustedKey.copyOf())) {
+            val pinnedKey = trustedKey.copyOf()
+            val signatureValid = try {
+                signatureVerifier.verify(payload, signature, pinnedKey)
+            } finally {
+                pinnedKey.fill(0)
+            }
+            if (!signatureValid) {
                 throw GatewayCredentialException("Phone A session grant signature is invalid")
             }
             val grant = parsePayload(payload)
-            if (!constantTimeEquals(grant.phoneAPublicKey, expectedPhoneAPublicKey)) {
-                throw GatewayCredentialException("Session grant belongs to a different Phone A identity")
-            }
-            validateTimes(grant.issuedAt, grant.expiresAt, nowEpochSeconds)
+            try {
+                if (!constantTimeEquals(grant.phoneAPublicKey, expectedPhoneAPublicKey)) {
+                    throw GatewayCredentialException("Session grant belongs to a different Phone A identity")
+                }
+                validateTimes(grant.issuedAt, grant.expiresAt, nowEpochSeconds)
 
-            return GatewaySessionCredentials(
-                privateKey = phoneAPrivateKey,
-                peerPublicKey = grant.peerPublicKey,
-                sessionId = grant.relaySessionId,
-                relayAddress = "${grant.relayHost}:${grant.relayPort}",
-                localAddress = grant.phoneATunnelAddress,
-                peerAddress = grant.peerTunnelAddress,
-                mtu = grant.mtu
-            )
+                return GatewaySessionCredentials(
+                    privateKey = phoneAPrivateKey,
+                    peerPublicKey = grant.peerPublicKey,
+                    sessionId = grant.relaySessionId,
+                    relayAddress = "${grant.relayHost}:${grant.relayPort}",
+                    localAddress = grant.phoneATunnelAddress,
+                    peerAddress = grant.peerTunnelAddress,
+                    mtu = grant.mtu
+                )
+            } finally {
+                grant.phoneAPublicKey.fill(0)
+                grant.peerPublicKey.fill(0)
+                grant.relaySessionId.fill(0)
+            }
         } catch (error: GatewayCredentialException) {
             throw error
         } catch (error: Exception) {
