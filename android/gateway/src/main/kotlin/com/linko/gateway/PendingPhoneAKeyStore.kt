@@ -135,26 +135,25 @@ class PendingPhoneAKeyStore(context: Context) {
             encrypted.fill(0)
         }
 
-        val privateKey = try {
+        try {
             if (plaintext.size != KEY_PAIR_SIZE ||
                 allZero(plaintext, 0, KEY_SIZE) ||
                 allZero(plaintext, KEY_SIZE, KEY_PAIR_SIZE)
             ) {
                 throw GatewayCredentialException("Pending Phone A key record is invalid")
             }
-            plaintext.copyOfRange(0, KEY_SIZE)
-        } finally {
-            // The public key is copied below before the complete record is wiped.
-        }
-        val publicKey = plaintext.copyOfRange(KEY_SIZE, KEY_PAIR_SIZE)
-        plaintext.fill(0)
 
-        try {
-            consumer(privateKey, publicKey)
+            val privateKey = plaintext.copyOfRange(0, KEY_SIZE)
+            val publicKey = plaintext.copyOfRange(KEY_SIZE, KEY_PAIR_SIZE)
+            try {
+                consumer(privateKey, publicKey)
+            } finally {
+                privateKey.fill(0)
+                publicKey.fill(0)
+            }
             return true
         } finally {
-            privateKey.fill(0)
-            publicKey.fill(0)
+            plaintext.fill(0)
         }
     }
 
