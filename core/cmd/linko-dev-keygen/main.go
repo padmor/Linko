@@ -104,7 +104,7 @@ func generate(directory string) (string, error) {
 }
 
 func main() {
-	configDir, err := os.UserConfigDir()
+	configDir, err := os.UserCacheDir()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "Cannot locate the current user's configuration directory:", err)
 		os.Exit(1)
