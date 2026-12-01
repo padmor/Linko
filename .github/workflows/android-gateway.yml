@@ -120,6 +120,30 @@ jobs:
         working-directory: app/android
         run: ./gradlew assembleRelease
 
+      - name: Verify Go mobile runtime is packaged
+        shell: bash
+        run: |
+          apk="app/android/app/build/outputs/apk/release/app-release.apk"
+          found=false
+          while IFS= read -r dex; do
+            if unzip -p "$apk" "$dex" | strings | grep -Fq 'Lcom/linko/mobile/Mobile;'; then
+              found=true
+              break
+            fi
+          done < <(unzip -Z1 "$apk" | grep -E '^classes[0-9]*\\.dex
+        uses: actions/upload-artifact@v4
+        with:
+          name: linko-android-release-apk
+          path: app/android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 7
+)
+          if [[ "$found" != true ]]; then
+            echo "Go mobile class com.linko.mobile.Mobile is missing from the APK."
+            exit 1
+          fi
+          echo "Verified com.linko.mobile.Mobile is present in the APK."
+
       - name: Upload standalone release APK
         uses: actions/upload-artifact@v4
         with:
