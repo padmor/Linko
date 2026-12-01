@@ -687,6 +687,33 @@ const styles = StyleSheet.create({
     lineHeight: 16,
     marginTop: 10
   },
+  grantCard: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: "#E2E7EE",
+    padding: 16,
+    marginTop: 16
+  },
+  grantInput: {
+    minHeight: 112,
+    maxHeight: 180,
+    borderWidth: 1,
+    borderColor: "#D7DEE8",
+    borderRadius: 8,
+    padding: 11,
+    marginTop: 13,
+    color: "#26364D",
+    fontSize: 12,
+    lineHeight: 18
+  },
+  grantSuccess: {
+    color: "#167747",
+    fontSize: 12,
+    lineHeight: 18,
+    fontWeight: "700",
+    marginTop: 10
+  },
   actions: {
     gap: 10,
     marginTop: 22
