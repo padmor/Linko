@@ -56,7 +56,7 @@ mkdir -p "$ARTIFACT_DIR"
   cd "$ROOT_DIR/core/mobile"
   run_with_retries go tool gomobile bind \
     -androidapi=26 \
-    -target=android/arm64 \
+    -target=android/arm,android/arm64 \
     -javapkg=com.linko \
     -o "$ARTIFACT_FILE" \
     .
@@ -74,5 +74,12 @@ cat > "$ARTIFACT_DIR/mobile-$ARTIFACT_VERSION.pom" <<POM
   <packaging>aar</packaging>
 </project>
 POM
+
+for abi in armeabi-v7a arm64-v8a; do
+  if ! unzip -Z1 "$ARTIFACT_FILE" | grep -Fqx "jni/$abi/libgojni.so"; then
+    echo "Generated Go AAR is missing libgojni.so for $abi." >&2
+    exit 1
+  fi
+done
 
 echo "Built Go Android binding: $ARTIFACT_FILE"
