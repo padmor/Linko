@@ -21,6 +21,7 @@ interface LinkoGatewayNativeModule {
   hasNotificationPermission(): boolean;
   getGatewayStatus(): GatewayRuntimeStatus;
   preparePhoneAKey(): string;
+  installPhoneASessionGrant(encodedGrant: string): Promise<boolean>;
   isBatteryOptimizationExempt(): boolean;
   openBatteryOptimizationSettings(): void;
   startSharing(): GatewayStartResult;
@@ -43,6 +44,10 @@ export async function startSharing(): Promise<GatewayStartResult | "PERMISSION_D
 
 export function preparePhoneAKey(): string {
   return nativeGateway.preparePhoneAKey();
+}
+
+export function installPhoneASessionGrant(encodedGrant: string): Promise<boolean> {
+  return nativeGateway.installPhoneASessionGrant(encodedGrant);
 }
 
 export function getGatewayStatus(): GatewayRuntimeStatus {
