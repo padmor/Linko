@@ -8,10 +8,12 @@ import {
   StatusBar,
   StyleSheet,
   Text,
+  TextInput,
   View
 } from "react-native";
 import {
   getGatewayStatus,
+  installPhoneASessionGrant,
   hasNotificationPermission,
   isBatteryOptimizationExempt,
   openBatteryOptimizationSettings,
@@ -97,6 +99,8 @@ export default function App() {
   const [actionBusy, setActionBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [phoneAPublicKey, setPhoneAPublicKey] = useState<string | null>(null);
+  const [sessionGrant, setSessionGrant] = useState(\"\");
+  const [grantMessage, setGrantMessage] = useState<string | null>(null);
 
   const refreshStatus = useCallback(async () => {
     try {
@@ -138,6 +142,27 @@ export default function App() {
     setActionError(null);
     try {
       setPhoneAPublicKey(preparePhoneAKey());
+    } catch (error) {
+      setActionError(errorMessage(error));
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  const handleInstallGrant = async () => {
+    setActionBusy(true);
+    setActionError(null);
+    setGrantMessage(null);
+
+    try {
+      const installed = await installPhoneASessionGrant(sessionGrant.trim());
+      if (installed) {
+        setGrantMessage("Approval verified and securely stored on this phone.");
+        setSessionGrant("");
+        await refreshStatus();
+      } else {
+        setActionError("Prepare the Phone A identity first, then import its signed approval.");
+      }
     } catch (error) {
       setActionError(errorMessage(error));
     } finally {
@@ -325,6 +350,49 @@ export default function App() {
           <Text style={styles.keyFootnote}>
             This creates the device identity only. A verified control-plane approval
             is still required before a gateway session can be installed.
+          </Text>
+        </View>
+
+        <View style={styles.grantCard}>
+          <Text style={styles.sectionTitle}>Install signed approval</Text>
+          <Text style={styles.keyDescription}>
+            Paste the Base64 test grant. Android verifies it against the signing
+            public key configured in this build before storing approved credentials.
+          </Text>
+          <TextInput
+            accessibilityLabel="Signed Phone A session grant"
+            autoCapitalize="none"
+            autoCorrect={false}
+            multiline
+            editable={!actionBusy}
+            onChangeText={setSessionGrant}
+            placeholder="Paste signed grant here"
+            placeholderTextColor="#8994A5"
+            value={sessionGrant}
+            style={styles.grantInput}
+            textAlignVertical="top"
+          />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ disabled: actionBusy || !sessionGrant.trim() }}
+            disabled={actionBusy || !sessionGrant.trim()}
+            onPress={handleInstallGrant}
+            style={({ pressed }) => [
+              styles.keyButton,
+              (actionBusy || !sessionGrant.trim()) && styles.buttonDisabled,
+              pressed && !actionBusy && styles.buttonPressed
+            ]}
+          >
+            <Text style={styles.keyButtonText}>
+              {actionBusy ? "Verifying…" : "Verify and install approval"}
+            </Text>
+          </Pressable>
+          {grantMessage ? (
+            <Text style={styles.grantSuccess}>{grantMessage}</Text>
+          ) : null}
+          <Text style={styles.keyFootnote}>
+            No signing key is accepted from this text field. If this build has no
+            trusted development key configured, installation is rejected.
           </Text>
         </View>
 
